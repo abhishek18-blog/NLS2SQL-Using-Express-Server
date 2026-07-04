@@ -146,7 +146,6 @@ Contributions, issues, and feature requests are welcome!
 Distributed under the MIT License. See `LICENSE` for more information.
 
 ---
-
 ## 📊 Diagrams
 
 ### Architectural Diagram
@@ -294,6 +293,7 @@ classDiagram
         +Date createdAt
         +findOne(query)
         +create(data)
+        +save()
     }
 
     class MongoDatabase {
@@ -343,4 +343,6 @@ classDiagram
     AILogic --> LangChainAgent : Used by Cloud AI
     AILogic --> MySQLDatabase : Fetches Schema / Execs SQL
     LangChainAgent --> MySQLDatabase : get_from_db Tool calls
+    User ..> TokenPayload : Generates
+    AuthRequest *-- TokenPayload : Contains
 ```
