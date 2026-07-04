@@ -4,6 +4,11 @@ import { ConverterPanel } from './ConverterPanel';
 import { useNavigate } from 'react-router';
 import { LogOut, Moon, Sun } from 'lucide-react';
 import { toast } from 'sonner';
+// --- SHADCN UI COMPONENTS ---
+// Button: Standardized accessible button (used for the header actions like Theme Toggle and Sign Out)
+import { Button } from './ui/button';
+// Badge: Small visual indicator tags used for the "BETA" role label
+import { Badge } from './ui/badge';
 
 export interface HistoryItem {
   id: string;
@@ -224,26 +229,29 @@ export function MainApp() {
           <div className="flex items-center gap-4 flex-wrap flex-1 max-w-full min-w-0 pr-4">
             <div className="flex items-center shrink-0">
               <span className="text-sm font-medium text-slate-500 dark:text-zinc-400 mr-2">Role: <span className="text-slate-700 dark:text-zinc-200">{userRole}</span></span>
-              <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800/50 border border-slate-200 dark:border-zinc-700 text-[10px] text-slate-500 dark:text-zinc-400 font-medium tracking-wide">
+              <Badge variant="outline" className="rounded-full tracking-wide">
                 BETA
-              </span>
+              </Badge>
             </div>
           </div>
           <div className="flex items-center gap-4">
-            <button
+            <Button
+              variant="ghost"
+              size="icon"
               onClick={toggleTheme}
-              className="flex shrink-0 items-center justify-center w-8 h-8 rounded-full bg-slate-200 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400 hover:text-black dark:hover:text-zinc-100 transition-colors"
+              className="rounded-full"
               title="Toggle Theme"
             >
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
-            <button 
+            </Button>
+            <Button
+              variant="ghost" 
               onClick={() => navigate('/login')}
-              className="flex shrink-0 items-center gap-2 text-sm text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:text-zinc-100 transition-colors"
+              className="text-slate-500 dark:text-zinc-400"
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut className="w-4 h-4 mr-2" />
               Sign Out
-            </button>
+            </Button>
           </div>
         </header>
         

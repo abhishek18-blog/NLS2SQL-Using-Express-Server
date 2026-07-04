@@ -2,6 +2,13 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Database, Mail, Lock, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
+// --- SHADCN UI COMPONENTS ---
+// Button: Standardized accessible button (used for the 'Sign In' and 'Create an account' links)
+import { Button } from './ui/button';
+// Input: Accessible single-line text field with built-in focus styling for the forms
+import { Input } from './ui/input';
+// Label: Accessible label tied to input IDs for screen readers and better hit areas
+import { Label } from './ui/label';
 
 export function Login() {
   const navigate = useNavigate();
@@ -52,15 +59,16 @@ export function Login() {
         <div className="bg-white dark:bg-zinc-900/50 backdrop-blur-xl border border-slate-200 dark:border-zinc-800/80 rounded-3xl p-8 shadow-xl shadow-slate-200/50 dark:shadow-2xl">
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-zinc-300 mb-2">Email Address</label>
+              <Label htmlFor="email" className="mb-2 block">Email Address</Label>
               <div className="relative">
                 <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" />
-                <input
+                <Input
+                  id="email"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="admin@example.com"
-                  className="w-full bg-slate-50 dark:bg-zinc-950/50 border border-slate-200 dark:border-zinc-800 rounded-xl py-3 pl-12 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-indigo-500/50 focus:border-slate-900 dark:border-indigo-500 transition-all placeholder:text-zinc-600"
+                  className="pl-12 h-12 rounded-xl bg-slate-50 dark:bg-zinc-950/50"
                   required
                 />
               </div>
@@ -68,38 +76,36 @@ export function Login() {
 
             <div>
               <div className="flex items-center justify-between mb-2">
-                <label className="block text-sm font-medium text-slate-700 dark:text-zinc-300">Password</label>
+                <Label htmlFor="password">Password</Label>
                 <a href="#" className="text-xs text-slate-900 dark:text-indigo-400 hover:text-indigo-300 transition-colors">Forgot password?</a>
               </div>
               <div className="relative">
                 <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" />
-                <input
+                <Input
+                  id="password"
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full bg-slate-50 dark:bg-zinc-950/50 border border-slate-200 dark:border-zinc-800 rounded-xl py-3 pl-12 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-indigo-500/50 focus:border-slate-900 dark:border-indigo-500 transition-all placeholder:text-zinc-600"
+                  className="pl-12 h-12 rounded-xl bg-slate-50 dark:bg-zinc-950/50"
                   required
                 />
               </div>
             </div>
 
             <div className="flex mt-6">
-              <button
-                type="submit"
-                className="w-full bg-slate-900 dark:bg-indigo-500 hover:bg-slate-800 dark:hover:bg-indigo-600 text-white rounded-xl py-3 px-4 text-sm font-medium flex items-center justify-center gap-2 transition-all shadow-lg shadow-slate-900/20 dark:shadow-indigo-500/20"
-              >
+              <Button type="submit" className="w-full h-12 rounded-xl text-base shadow-lg bg-slate-900 dark:bg-indigo-500 hover:bg-slate-800 dark:hover:bg-indigo-600">
                 Sign In
-                <ArrowRight className="w-4 h-4" />
-              </button>
+                <ArrowRight className="w-4 h-4 ml-2" />
+              </Button>
             </div>
           </form>
 
           <div className="mt-8 text-center text-sm text-zinc-500">
             Don't have an account?{' '}
-            <button onClick={() => navigate('/signup')} className="text-slate-900 dark:text-indigo-400 hover:text-indigo-300 font-medium transition-colors">
+            <Button variant="link" onClick={() => navigate('/signup')} className="px-1 text-slate-900 dark:text-indigo-400">
               Create an account
-            </button>
+            </Button>
           </div>
         </div>
       </div>
