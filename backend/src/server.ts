@@ -63,6 +63,9 @@ app.post('/api/query', authMiddleware, async (req: AuthRequest, res) => {
     try {
         // Extract what the frontend sent us
         const { question, provider, database } = req.body;
+        
+        // Log it to the backend terminal as requested
+        console.log(`\n✅ Query posted successfully! Received: "${question}" [${provider.toUpperCase()} AI]`);
 
         // IMPORTANT: role comes from the verified JWT token (req.user)
         // NOT from req.body — frontend can no longer fake being an admin
