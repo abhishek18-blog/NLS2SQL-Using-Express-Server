@@ -2,6 +2,15 @@ import { useState, useRef, useEffect } from 'react';
 import { Copy, Check, Cpu, Globe, ChevronDown, Database, Terminal, Code2, Play, Table as TableIcon, Bot } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
+// --- SHADCN UI COMPONENTS ---
+// Button: Reusable accessible button with built-in variants (default, outline, destructive, ghost)
+import { Button } from './ui/button';
+// Textarea: Standardized multi-line text input that handles focus states and borders automatically
+import { Textarea } from './ui/textarea';
+// Table: Structured data grid components for semantic and responsive data rendering
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
+// ScrollArea: Custom scrollbar wrapper for overflow content (hides native scrollbars gracefully)
+import { ScrollArea } from './ui/scroll-area';
 
 interface ConverterPanelProps {
   onConvert: (query: string, provider: 'local' | 'online', database: string) => void;
@@ -98,13 +107,13 @@ export function ConverterPanel({ onConvert, onCancel, currentQuery, currentSql, 
         <div className="w-full relative shadow-xl shadow-slate-200/50 dark:shadow-[0_8px_30px_rgb(0,0,0,0.4)] rounded-2xl bg-white dark:bg-zinc-950/60 border border-slate-200 dark:border-zinc-800/80 backdrop-blur-md mb-12 transition-all duration-300 focus-within:border-slate-900 dark:border-indigo-500/50 focus-within:shadow-[0_0_20px_rgba(0,0,0,0.05)] ring-1 ring-white/5">
 
           <form onSubmit={handleSubmit} className="p-1 flex flex-col">
-            <textarea
+            <Textarea
               id="query"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder="E.g., Find all users who purchased a pro subscription in the last 30 days..."
-              className="w-full min-h-[140px] bg-transparent rounded-t-2xl px-6 py-5 text-slate-900 dark:text-zinc-100 text-base md:text-lg placeholder:text-zinc-600 focus:outline-none resize-none leading-relaxed transition-colors"
+              className="w-full min-h-[140px] bg-transparent border-0 focus-visible:ring-0 shadow-none rounded-t-2xl px-6 py-5 text-base md:text-lg resize-none leading-relaxed transition-colors"
               disabled={isLoading}
             />
 
@@ -113,16 +122,17 @@ export function ConverterPanel({ onConvert, onCancel, currentQuery, currentSql, 
               <div className="flex items-center gap-2">
                 {/* Database Dropdown */}
                 <div className="relative" ref={dbMenuRef}>
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
                     onClick={() => setDatabaseMenuOpen(!databaseMenuOpen)}
                     disabled={isLoading}
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-950/50 border border-slate-200 dark:border-zinc-800 hover:border-zinc-400 dark:border-zinc-700 hover:bg-slate-200 dark:bg-zinc-800/50 transition-all text-sm font-medium text-slate-700 dark:text-zinc-300 disabled:opacity-50"
+                    className="rounded-lg h-9 px-3 bg-white dark:bg-zinc-950/50"
                   >
                     <Database className="w-4 h-4 text-amber-400" />
                     {database === 'sakila' ? 'Sakila DB' : 'Airport DB'}
                     <ChevronDown className={`w-3 h-3 text-zinc-500 transition-transform ${databaseMenuOpen ? 'rotate-180' : ''}`} />
-                  </button>
+                  </Button>
 
                   <AnimatePresence>
                     {databaseMenuOpen && (
@@ -160,11 +170,12 @@ export function ConverterPanel({ onConvert, onCancel, currentQuery, currentSql, 
 
                 {/* AI Provider Dropdown */}
                 <div className="relative" ref={menuRef}>
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
                     onClick={() => setProviderMenuOpen(!providerMenuOpen)}
                     disabled={isLoading}
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-950/50 border border-slate-200 dark:border-zinc-800 hover:border-zinc-400 dark:border-zinc-700 hover:bg-slate-200 dark:bg-zinc-800/50 transition-all text-sm font-medium text-slate-700 dark:text-zinc-300 disabled:opacity-50"
+                    className="rounded-lg h-9 px-3 bg-white dark:bg-zinc-950/50"
                   >
                     {provider === 'online' ? (
                       <Globe className="w-4 h-4 text-slate-900 dark:text-indigo-400" />
@@ -173,7 +184,7 @@ export function ConverterPanel({ onConvert, onCancel, currentQuery, currentSql, 
                     )}
                     {provider === 'online' ? 'Online AI' : 'Local AI'}
                     <ChevronDown className={`w-3 h-3 text-zinc-500 transition-transform ${providerMenuOpen ? 'rotate-180' : ''}`} />
-                  </button>
+                  </Button>
 
                   <AnimatePresence>
                     {providerMenuOpen && (
@@ -241,26 +252,27 @@ export function ConverterPanel({ onConvert, onCancel, currentQuery, currentSql, 
               <div className="flex items-center gap-3">
                 <span className="text-xs text-zinc-500 hidden sm:inline-block">Press <kbd className="font-sans px-1.5 py-0.5 bg-slate-200 dark:bg-zinc-800 rounded text-slate-700 dark:text-zinc-300 text-[10px]">⌘</kbd> + <kbd className="font-sans px-1.5 py-0.5 bg-slate-200 dark:bg-zinc-800 rounded text-slate-700 dark:text-zinc-300 text-[10px]">Enter</kbd></span>
                 {isLoading ? (
-                  <button
+                  <Button
                     type="button"
+                    variant="destructive"
                     onClick={() => {
                       setIsCancelling(true);
                       if (onCancel) onCancel();
                     }}
-                    className="flex items-center gap-2 px-6 py-2.5 bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 border border-rose-500/50 rounded-xl transition-all font-semibold text-sm"
+                    className="rounded-xl px-6"
                   >
-                    <div className="w-4 h-4 border-2 border-rose-400/30 border-t-rose-400 rounded-full animate-spin" />
+                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                     {isCancelling ? 'Cancelling...' : 'Cancel Generation'}
-                  </button>
+                  </Button>
                 ) : (
-                  <button
+                  <Button
                     type="submit"
                     disabled={!query.trim()}
-                    className="flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-slate-900 dark:from-indigo-500 to-black dark:to-blue-600 hover:from-slate-800 dark:from-indigo-400 hover:to-slate-900 dark:hover:to-blue-500 text-white rounded-xl disabled:from-zinc-800 disabled:to-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed transition-all font-semibold text-sm shadow-lg shadow-slate-900/20 dark:shadow-indigo-500/25"
+                    className="bg-gradient-to-r from-slate-900 dark:from-indigo-500 to-black dark:to-blue-600 hover:opacity-90 text-white rounded-xl shadow-lg px-6"
                   >
                     <Play className="w-4 h-4" />
                     Generate SQL
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
@@ -307,28 +319,28 @@ export function ConverterPanel({ onConvert, onCancel, currentQuery, currentSql, 
                     <h3 className="text-sm font-semibold text-slate-800 dark:text-zinc-200">Query Results <span className="text-zinc-500 font-normal ml-1">({queryResult.length} rows)</span></h3>
                   </div>
                   <div className="p-4 overflow-x-auto flex-1">
-                    <table className="w-full text-left text-sm text-slate-700 dark:text-zinc-300 whitespace-nowrap">
-                      <thead className="text-xs uppercase bg-white dark:bg-zinc-900/50 text-slate-600 dark:text-zinc-400">
-                        <tr>
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
                           {queryResult.length > 0 && Object.keys(queryResult[0] || {}).map((key) => (
-                            <th key={key} className="px-4 py-3 font-medium tracking-wider">
+                            <TableHead key={key} className="px-4 py-3 font-medium tracking-wider">
                               {key.replace(/_/g, ' ')}
-                            </th>
+                            </TableHead>
                           ))}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-zinc-800/50">
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
                         {queryResult.map((row, i) => (
-                          <tr key={i} className="hover:bg-white dark:bg-zinc-900/30 transition-colors">
+                          <TableRow key={i} className="hover:bg-zinc-100 dark:hover:bg-zinc-900/30 transition-colors">
                             {Object.values(row).map((val: any, j) => (
-                              <td key={j} className="px-4 py-3">
+                              <TableCell key={j} className="px-4 py-3">
                                 {val?.toString() ?? 'NULL'}
-                              </td>
+                              </TableCell>
                             ))}
-                          </tr>
+                          </TableRow>
                         ))}
-                      </tbody>
-                    </table>
+                      </TableBody>
+                    </Table>
                     {queryResult.length === 0 && (
                       <div className="text-center py-6 text-zinc-500">No results found.</div>
                     )}
@@ -355,9 +367,11 @@ export function ConverterPanel({ onConvert, onCancel, currentQuery, currentSql, 
                       <h3 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">Query Used</h3>
                     </div>
                   </div>
-                  <button
+                  <Button
+                    variant="outline"
+                    size="sm"
                     onClick={handleCopy}
-                    className="flex items-center gap-2 px-3 py-1.5 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-300 rounded-lg hover:bg-slate-200 dark:bg-zinc-800 hover:text-black dark:text-white transition-all text-xs font-medium focus:ring-2 focus:ring-slate-900 dark:ring-indigo-500/30"
+                    className="h-8 px-3 text-xs"
                   >
                     {copied ? (
                       <>
@@ -370,7 +384,7 @@ export function ConverterPanel({ onConvert, onCancel, currentQuery, currentSql, 
                         Copy
                       </>
                     )}
-                  </button>
+                  </Button>
                 </div>
 
                 {/* Prompt Info */}
@@ -413,7 +427,7 @@ export function ConverterPanel({ onConvert, onCancel, currentQuery, currentSql, 
                         <h3 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">Server Execution Logs</h3>
                       </div>
                     </div>
-                    <div className="p-4 overflow-auto bg-slate-900 dark:bg-[#0d0d0f] relative max-h-[300px]">
+                    <ScrollArea className="h-[300px] w-full p-4 bg-slate-900 dark:bg-[#0d0d0f]">
                       <pre className="font-mono text-xs leading-relaxed text-slate-600 dark:text-zinc-400 space-y-1">
                         {serverLogs.map((log, i) => (
                           <div key={i}>
@@ -424,7 +438,7 @@ export function ConverterPanel({ onConvert, onCancel, currentQuery, currentSql, 
                           </div>
                         ))}
                       </pre>
-                    </div>
+                    </ScrollArea>
                   </div>
                 )}
               </div>

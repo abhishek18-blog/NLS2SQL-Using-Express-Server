@@ -3,7 +3,15 @@ import { useState } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 
 import { HistoryItem } from './MainApp';
-
+// --- SHADCN UI COMPONENTS ---
+// Button: Reusable accessible button used for actions (like Clear History)
+import { Button } from './ui/button';
+// Input: Standardized accessible single-line text input for the search bar
+import { Input } from './ui/input';
+// Badge: Small visual indicator tags used for the "Saved" count and provider labels
+import { Badge } from './ui/badge';
+// ScrollArea: Custom smooth scrollbar wrapper for the overflow history list
+import { ScrollArea } from './ui/scroll-area';
 interface SidebarProps {
   history: HistoryItem[];
   onSelectHistory: (item: HistoryItem) => void;
@@ -28,26 +36,26 @@ export function Sidebar({ history, onSelectHistory, onClearHistory, selectedId }
             <History className="w-5 h-5 text-slate-900 dark:text-indigo-400" />
             Query History
           </h2>
-          <span className="bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-500 dark:text-zinc-400 text-xs px-2.5 py-1 rounded-full font-medium shadow-inner">
+          <Badge variant="outline" className="rounded-full shadow-inner">
             {history.length} Saved
-          </span>
+          </Badge>
         </div>
 
         {/* Search Bar */}
         <div className="relative group">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-zinc-500 w-4 h-4 transition-colors group-focus-within:text-slate-900 dark:text-indigo-400" />
-          <input
+          <Input
             type="text"
             placeholder="Search saved queries..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full bg-slate-100 dark:bg-zinc-900/50 border border-slate-200 dark:border-zinc-800/80 rounded-xl pl-10 pr-3 py-2.5 text-sm text-slate-900 dark:text-zinc-200 placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:border-slate-900 dark:border-indigo-500/50 focus:ring-1 focus:ring-slate-900 dark:ring-indigo-500/50 transition-all shadow-sm"
+            className="w-full bg-slate-100 dark:bg-zinc-900/50 rounded-xl pl-10 h-10 shadow-sm"
           />
         </div>
       </div>
 
       {/* History List */}
-      <div className="flex-1 overflow-y-auto px-4 py-3 bg-white dark:bg-zinc-950 scrollbar-thin scrollbar-thumb-zinc-800 scrollbar-track-transparent">
+      <ScrollArea className="flex-1 px-4 py-3 bg-white dark:bg-zinc-950">
         {filteredHistory.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-slate-500 dark:text-zinc-500 space-y-3 opacity-80">
             <Clock className="w-8 h-8 text-slate-400 dark:text-zinc-700" />
@@ -62,8 +70,8 @@ export function Sidebar({ history, onSelectHistory, onClearHistory, selectedId }
                 key={item.id}
                 onClick={() => onSelectHistory(item)}
                 className={`w-full text-left p-4 rounded-xl transition-all group relative overflow-hidden ${selectedId === item.id
-                    ? 'bg-slate-200 dark:bg-indigo-500/10 border-slate-300 dark:border-indigo-500/30'
-                    : 'bg-slate-50 dark:bg-zinc-900/30 border-slate-200 dark:border-zinc-800/50 hover:bg-slate-100 dark:bg-zinc-900 hover:border-slate-300 dark:hover:border-zinc-700'
+                  ? 'bg-slate-200 dark:bg-indigo-500/10 border-slate-300 dark:border-indigo-500/30'
+                  : 'bg-slate-50 dark:bg-zinc-900/30 border-slate-200 dark:border-zinc-800/50 hover:bg-slate-100 dark:bg-zinc-900 hover:border-slate-300 dark:hover:border-zinc-700'
                   } border shadow-sm`}
               >
                 {selectedId === item.id && (
@@ -83,12 +91,12 @@ export function Sidebar({ history, onSelectHistory, onClearHistory, selectedId }
                         <Clock className="w-3 h-3" />
                         {formatDistanceToNow(item.timestamp, { addSuffix: true })}
                       </span>
-                      <span className={`text-[10px] uppercase tracking-wider font-semibold px-2 py-0.5 rounded ${item.provider === 'local'
-                          ? 'bg-green-500/10 text-green-400 border border-green-500/20'
-                          : 'bg-slate-900 dark:bg-indigo-500/10 text-white dark:text-indigo-400 border border-slate-900 dark:border-indigo-500/20'
+                      <Badge variant="outline" className={`text-[10px] uppercase tracking-wider font-semibold px-2 py-0.5 rounded ${item.provider === 'local'
+                        ? 'bg-green-500/10 text-green-400 border-green-500/20'
+                        : 'bg-slate-900 dark:bg-indigo-500/10 text-white dark:text-indigo-400 border-slate-900 dark:border-indigo-500/20'
                         }`}>
                         {item.provider}
-                      </span>
+                      </Badge>
                     </div>
                   </div>
                 </div>
@@ -96,18 +104,19 @@ export function Sidebar({ history, onSelectHistory, onClearHistory, selectedId }
             ))}
           </div>
         )}
-      </div>
+      </ScrollArea>
 
       {/* Clear History Button */}
       {history.length > 0 && (
         <div className="p-4 border-t border-slate-200 dark:border-zinc-800/80 bg-white dark:bg-zinc-950/90 backdrop-blur">
-          <button
+          <Button
+            variant="destructive"
             onClick={onClearHistory}
-            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-red-500/5 border border-red-500/10 text-red-400/80 rounded-xl hover:bg-red-500/10 hover:text-red-400 transition-all font-medium text-sm"
+            className="w-full rounded-xl"
           >
-            <Trash2 className="w-4 h-4" />
+            <Trash2 className="w-4 h-4 mr-2" />
             Clear All History
-          </button>
+          </Button>
         </div>
       )}
     </div>
