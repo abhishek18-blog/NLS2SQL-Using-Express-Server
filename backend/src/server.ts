@@ -28,7 +28,9 @@ app.use(express.json());
 
 // NEW: Connect to MongoDB once when the server starts
 // The connection is shared and reused for every request after this
-connectMongo();
+connectMongo().catch((err) => {
+    console.error("Failed to connect to MongoDB on startup:", err);
+});
 
 
 // ════════════════════════════════════
@@ -61,11 +63,14 @@ app.post('/api/signup', SignupHandler);
 // If token is valid → req.user is populated and we move into the handler
 app.post('/api/query', authMiddleware, async (req: AuthRequest, res) => {
     try {
-        // Extract what the frontend sent us
-        const { question, provider, database } = req.body;
+        const { question, provider = 'online', database } = req.body ?? {};
+        if (!question) {
+            res.status(400).json({ error: "question is required" });
+            return;
+        }
         
         // Log it to the backend terminal as requested
-        console.log(`\n✅ Query posted successfully! Received: "${question}" [${provider.toUpperCase()} AI]`);
+        console.log(`\n✅ Query posted successfully! Received: "${question}" [${String(provider).toUpperCase()} AI]`);
 
         // IMPORTANT: role comes from the verified JWT token (req.user)
         // NOT from req.body — frontend can no longer fake being an admin

@@ -1,172 +1,271 @@
-import mysql from 'mysql2/promise';
-import { error } from 'node:console';
+// mysql2/promise lets us connect to MySQL and run queries using async/await
+import mysql from "mysql2/promise";
+// node-sql-parser reads SQL text and checks what kind of command it is (SELECT, DROP, etc.)
+import pkg from "node-sql-parser";
 
+// Extract the Parser class from node-sql-parser and create one parser instance to reuse
+const { Parser } = pkg;
+const parser = new Parser();
 
-// ============================================== //
-// STEP 1: IMPORTS AND DATABASE SELECTOR
-// ============================================= //
+// Fast lookup list of the ONLY SQL commands we allow (read-only only)
+const ALLOWED_TYPES = new Set(["select", "show", "desc", "describe"]);
 
-//so we will have a function below that  checks what the user selected in ui dropdown
-//eg: sakila or airportdb and grab the matching connection string from .env file
-//DATABASE_URL! "I guarantee that this variable is not null or undefined right now, so do not show me an error."
-function getDbUrl(dbName?: string) {
-    if (dbName === "airportdb")
-        return process.env.DATABASE_URL_AIRPORT || process.env.DATABASE_URL!
-    if (dbName === "sakila")
-        return process.env.DATABASE_URL_SAKILA || process.env.DATABASE_URL!
-    //by default it will be sakila db only in dropdown being selected so this is our fallback
+// ============================================================================
+// STEP 1: DATABASE URL SELECTOR (getDbUrl)
+// Purpose: Picks the right MySQL connection string from your .env file.
+// Parameter:
+//   - dbName?: string  -> Optional ("?"). Name of the database ("sakila" or "airportdb").
+// Returns:
+//   - string           -> The MySQL connection URL for that database.
+// ============================================================================
+function getDbUrl(dbName?: string): string {
+  // If user selected "airportdb", use DATABASE_URL_AIRPORT (or fallback to DATABASE_URL)
+  if (dbName === "airportdb") {
+    return process.env.DATABASE_URL_AIRPORT || process.env.DATABASE_URL!;
+  }
+  // If user selected "sakila", use DATABASE_URL_SAKILA (or fallback to DATABASE_URL)
+  if (dbName === "sakila") {
     return process.env.DATABASE_URL_SAKILA || process.env.DATABASE_URL!;
+  }
+  // Default fallback when no dbName is given
+  return process.env.DATABASE_URL_SAKILA || process.env.DATABASE_URL!;
 }
 
-// ============================================== //
-// STEP 2: THE CONNECTION TESTER (testConnection)
-// ============================================== //
+// ============================================================================
+// STEP 2: CONNECTION TESTER (testConnection)
+// Purpose: Checks if MySQL is running and reachable, then closes the connection.
+// Parameters:
+//   - dbName?: string                  -> Optional. Which database to test.
+//   - addLog?: (msg: string) => void   -> Optional callback function to collect/show log messages.
+// ============================================================================
+export async function testConnection(
+  dbName?: string,
+  addLog?: (msg: string) => void
+) {
+  // Declare connection outside try so finally can always close it
+  let connection: mysql.Connection | null = null;
 
-/*
-dbName?: string: Takes an optional database name
- (e.g., 'airportdb' or 'sakila'). 
- It passes this name to our getDbUrl() function 
- from earlier to grab the correct connection 
- string from our .env file.addLog?: (msg: string) => void: Takes an optional callback function. If you pass a function here, it sends the success or error message string back to your frontend UI so the user can see what is happening in real-time.
-*/
-export async function testConnection(dbName?: string, addLog?: (msg: string) => void) {
-    try {
+  try {
+    // Open a connection to MySQL using the URL for dbName
+    connection = await mysql.createConnection(getDbUrl(dbName));
 
-        //open a connection, ping it to test it and immediately close it
-        const connection = await mysql.createConnection(getDbUrl(dbName));
-        await connection.ping();
-        const msg = `success: The database ${dbName} is connected successfully! :)
-        `;
-        console.log(msg);
-        //sends the log back to ui 
-        if (addLog) addLog(msg); //show log back to ui
+    // Send a quick ping to verify the database responds
+    await connection.ping();
 
-    } catch (error: any) {
-        const msg = `
-        ERROR: could not connect to ${dbName}. 
-        Reason: ${error.message}`//mesage is for native js object error
-        console.error(msg); //used errr not log to see it in red color in terminal
-        if (addLog) addLog(msg);//show error back to ui
+    const msg = `success: The database ${dbName || "sakila"} is connected successfully :)`;
+    console.log(msg);
+    addLog?.(msg); // "?." means: only call addLog if it was passed
+  } catch (error: unknown) {
+    // Safely read the error message whether error is an Error object or something else
+    const reason = error instanceof Error ? error.message : String(error);
+    const msg = `ERROR: Could not connect to ${dbName || "sakila"}\nREASON: ${reason}`;
+    console.error(msg);
+    addLog?.(msg);
+  } finally {
+    // Always close the connection (whether ping succeeded or failed) so nothing leaks
+    if (connection) {
+      await connection.end().catch(() => {});
     }
+  }
 }
 
-// ============================================== //
-// STEP 3: Query RUNNER (EXECUTE RAW SQL)
-// ============================================== //
+// ============================================================================
+// STEP 3.1: SQL SAFETY VALIDATOR (validateReadOnlySQL)
+// Purpose: Cleans the AI's SQL text and verifies it is a single, safe, read-only query.
+// Parameter:
+//   - sql: string -> Required. The raw SQL text (not a number) generated by the AI.
+// Returns:
+//   - string      -> The cleaned, verified SQL query ready to run.
+// ============================================================================
+function validateReadOnlySQL(sql: string): string {
+  // 1. Strip accidental markdown fences or trailing semicolons from LLM output
+  /** Example of what LLM sometimes returns:
+   * ```sql
+   *   SELECT id, name FROM users;
+   * ```
+   */
+  const cleaned = sql
+    .trim() // Remove spaces/newlines from start and end
+    .replace(/^```(?:sql)?\s*/i, "") // Remove opening ```sql or ```
+    .replace(/```\s*$/i, "") // Remove closing ```
+    .replace(/;+\s*$/g, "") // Remove any trailing ";"
+    .trim();
 
-/*
-This function is the engine that runs the SQL query generated by the AI.
+  // If nothing is left after cleaning, stop with an error
+  if (!cleaned) {
+    throw new Error("SECURITY BLOCK: Empty SQL query");
+  }
 
-dbName?: string: Tells the function which database to connect to (sakila or airportdb) so it runs the query against the correct tables.
-sqlQuery: string: This is the raw SQL query string that gets passed over from your AI prompt (e.g., "SELECT * FROM actor;").
-addLog?: (msg: string) => void: Again, this is that optional callback function to send real-time log messages from the backend to your frontend UI.
-*/
+  // 2. Block file-export clauses inside SELECT (e.g., SELECT * FROM actor INTO OUTFILE ...)
+  // If someone writes: SELECT * FROM users INTO OUTFILE '/var/www/html/users.csv', block writing to disk
+  if (/\bINTO\s+(OUTFILE|DUMPFILE)\b/i.test(cleaned)) {
+    throw new Error("SECURITY BLOCK: OUTFILE OR DUMPFILE NOT ALLOWED");
+  }
 
-export async function execute(sql: string, dbName?: string, addLog?: (msg: string) => void) {
-    try {
-        const msgl = `Executing query on Local MySQL: ${sql}`;
-        console.log(msgl);
-        if (addLog) addLog(msgl);
+  // 3. Parse SQL into an AST (Abstract Syntax Tree) using the MySQL dialect
+  // "unknown" means TypeScript makes us check its shape before using it
+  let ast: unknown;
 
-        // --- SECURITY GUARD: PREVENT DESTRUCTIVE QUERIES AND ALLOW READ ONLY QUERIES---
-        const safeSql = sql.trim().toUpperCase();
-        if (!safeSql.startsWith("SELECT") && !safeSql.startsWith("SHOW") && !safeSql.startsWith("DESCRIBE")) {
-            throw new Error("SECURITY BLOCK: For safety, only SELECT, SHOW, or DESCRIBE queries are allowed to be executed.");
-        }
+ /**
+   * parser.astify() converts a raw SQL string into an Abstract Syntax Tree (AST)
+   * a structured JavaScript object that breaks down every clause, table, column, and condition in the query.
+   */
 
-        //connect to mysql
-        const connection = await mysql.createConnection(getDbUrl(dbName));
+  try {
+    ast = parser.astify(cleaned, { database: "MySQL" });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : String(error);
+    throw new Error(`SQL SYNTAX PARSE ERROR: ${msg}`);
+  }
+/**
+ * Error: SQL SYNTAX PARSE ERROR: Expected "#", "$", "(", "+", "-", "--", "/*", ";", "EXCEPT", "FOR", "FROM", "GROUP", "HAVING", "INTERSECT", "INTO", "LIMIT", "ORDER", "UNION", "WHERE", "WINDOW", [ \t\n\r], or end of input but "u" found.
+    at parseQuery (file:///app/index.js:8:11)
+    at file:///app/index.js:12:1
 
-        // Executes actual Ai's sql query against your data
-        const [rows] = await connection.query(sql);
+ */
 
-        //close connection and return the data
-        await connection.end();
+  // 4. Reject stacked/multi-statement queries (example: "SELECT 1; DROP TABLE actor")
+  // Single query -> parser returns 1 object. Multiple queries -> parser returns an array.
+  const statements = Array.isArray(ast) ? ast : [ast];
+  if (statements.length !== 1) {
+    throw new Error("SECURITY BLOCK: Multiple SQL statements are not allowed");
+  }
 
-        const msg2 = `Query successful!`;
-        console.log(msg2);
-        if (addLog)
-            addLog(msg2);
+  // 5. Only allow read-only statement types (select, show, desc, describe)
+  const stmt = statements[0] as any;
+  const stmtType = stmt?.type?.toLowerCase();
 
-        return rows;
-    } catch (error: any) {
-        throw new Error(`SQL syntax or execute the error: ${error.message}`);
+  if (!stmtType || !ALLOWED_TYPES.has(stmtType)) {
+    throw new Error(
+      "SECURITY BLOCK: ONLY SELECT, SHOW OR DESCRIBE QUERIES ARE ALLOWED"
+    );
+  }
 
+  // 6. Extra guard: block SELECT ... INTO variable/table forms
+  // node-sql-parser adds `into: { position: null }` to normal SELECTs,
+  // so check `position` or `expr` (and follow `_next` for UNION queries)
+  for (let current = stmt; current; current = current._next) {
+    if (current.into?.position || current.into?.expr) {
+      throw new Error("SECURITY BLOCK: SELECT INTO IS NOT ALLOWED");
     }
+  }
+
+  return cleaned;
 }
 
-// ===================================================//
+// ============================================================================
+// STEP 3.2: QUERY RUNNER (execute)
+// Purpose: Validates a SQL query, runs it on MySQL, and returns the resulting rows.
+// Parameters:
+//   - sql: string                    -> Required. The SQL query to execute.
+//   - dbName?: string                -> Optional. Which database ("sakila" or "airportdb").
+//   - addLog?: (msg: string) => void -> Optional. Callback to record step-by-step logs.
+// Returns:
+//   - The rows returned by MySQL.
+// ============================================================================
+export async function execute(
+  sql: string,
+  dbName?: string,
+  addLog?: (msg: string) => void
+) {
+  // Store connection outside try so finally can always close it
+  let connection: mysql.Connection | null = null;
+
+  try {
+    // Step 1: Validate and clean the SQL first (throws immediately if unsafe)
+    const safeSql = validateReadOnlySQL(sql);
+
+    const logMsg = `Executing query on Local MySQL: ${safeSql}`;
+    console.log(logMsg);
+    addLog?.(logMsg);
+
+    // Step 2: Open a connection to the selected MySQL database
+    connection = await mysql.createConnection(getDbUrl(dbName));
+
+    // Step 3: Run the query; mysql2 returns [rows, fields], so [rows] grabs only the data rows
+    const [rows] = await connection.query(safeSql);
+
+    const successMsg = "Query successful!";
+    console.log(successMsg);
+    addLog?.(successMsg);
+
+    return rows;
+  } catch (error: unknown) {
+    // Wrap any validation or MySQL error cleanly and re-throw it
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`SQL execution error: ${message}`);
+  } finally {
+    // Always close the connection when done (success or failure)
+    if (connection) {
+      await connection.end().catch(() => {});
+    }
+  }
+}
+
+// ============================================================================
 // STEP 4: SCHEMA BUILDER (getSchema)
-// ==================================================//
-/*
-This is the most complex and most important function. 
-It reads your entire database structure 
-and turns it into a giant string so the AI knows what columns exist.
-*/
-/*
-Why we need this: If you ask the AI "Show me all employees",
-the AI needs to know if the table is called employees, users, or staff. 
-This function scans your database and gives the AI a "map" to look at before 
-it writes the query!
-*/
+// Purpose: Reads every table and column in the database and turns it into a
+//          compact text map so the AI knows exact table names, column names,
+//          Primary Keys (:PK), and Foreign Keys (:FK).
+// Parameters:
+//   - dbName?: string                -> Optional. Which database to inspect.
+//   - addLog?: (msg: string) => void -> Optional. Callback to log progress or errors.
+// Returns:
+//   - string -> A multi-line schema summary like:
+//               Table:actor (actor_id :PK,first_name,last_name,last_update)
+// ============================================================================
+export async function getSchema(
+  dbName?: string,
+  addLog?: (msg: string) => void
+): Promise<string> {
+  // Store connection outside try so finally can always close it
+  let connection: mysql.Connection | null = null;
 
+  try {
+    // 1. Get the matching DB URL and connect to MySQL
+    const dbUrl = getDbUrl(dbName);
+    connection = await mysql.createConnection(dbUrl);
 
-/*
+    // 2. Ask MySQL for a list of all tables in this database
+    const [tables]: any = await connection.query("SHOW TABLES;");
 
-NOTE: FOR CLEANING THE DB URL
-mysql://root:secretPass@127.0.0.1:3306/sakila?ssl=true
-                                       └───┬───┘
-                                     .pop() gives this
-                                           │
-                                     sakila?ssl=true
-                                     ───┬── ───┬────
-                                      [0]     [1] (after .split("?"))
-                                        │
-                                     sakila
-*/
+    // This string will collect one formatted line per table
+    let schemaStr = "";
 
+    // 3. Loop through each table row returned by SHOW TABLES
+    for (const row of tables) {
+      // Each row looks like { Tables_in_sakila: "actor" }; Object.values(row)[0] grabs "actor"
+      const tableName = Object.values(row)[0] as string;
 
+      // 4. Run DESCRIBE on this table to get all its columns and key types (PRI, MUL, etc.)
+      const [columns]: any = await connection.query(
+        `DESCRIBE \`${tableName}\``
+      );
 
-export async function getSchema(dbName?: string, addLog?: (msg: string) => void) {
+      // 5. Turn the column objects into a short comma-separated list for the AI
+      const columnDefs = columns
+        .map((col: any) => {
+          if (col.Key === "PRI") return `${col.Field} :PK`; // Primary Key
+          if (col.Key === "MUL") return `${col.Field} :FK`; // Foreign / Indexed Key
+          return col.Field; // Normal column
+        })
+        .join(",");
 
-    try {
-        const dbUrl = getDbUrl(dbName);
-        const connection = await mysql.createConnection(dbUrl);
-
-        // 1. get a list of all tables in db
-        const [tables]: any = await connection.query(
-            "SHOW TABLES;"
-        )
-        /*
-                const actualDbName = dbUrl.split("/").pop()?.split("?")[0];
-                if (addLog) {
-                    addLog(`Current Database Schema: ${actualDbName}`);
-                }
-        */
-        let schemaStr = "";
-
-        // 2. Loop through each table to grab its schema
-        for (const row of tables) {
-            const tableName = Object.values(row)[0] as string;
-
-            // 3. Run 'DESCRIBE' to get all the columns for this table
-            const [columns]: any = await connection.query(
-                `DESCRIBE \`${tableName}\``);
-
-            // 4. Format the columns into a nice string for AI
-            const columnDefs = columns.map((col: any) => {
-
-                if (col.Key === "PRI") return `${col.Field} :PK`;
-                if (col.Key === "MUL") return `${col.Field} :FK`;
-                return col.Field;
-            }).join(",");
-
-            schemaStr = schemaStr + `Table:${tableName} (${columnDefs})\n`;
-
-        }
-        await connection.end();
-        return schemaStr;
-    } catch (error: any) {
-        return "Error fetching schema. "
+      // 6. Add this table's summary line to schemaStr
+      schemaStr = schemaStr + `Table:${tableName} (${columnDefs})\n`;
     }
+
+    addLog?.(`Loaded schema for ${dbName || "sakila"} (${tables.length} tables).`);
+    return schemaStr;
+  } catch (error: unknown) {
+    // Log the problem and return an error message (matching parent behavior)
+    const message = error instanceof Error ? error.message : String(error);
+    addLog?.(`Error fetching schema: ${message}`);
+    return "Error fetching schema. ";
+  } finally {
+    // Always close the connection even if SHOW TABLES or DESCRIBE throws an error
+    if (connection) {
+      await connection.end().catch(() => {});
+    }
+  }
 }
