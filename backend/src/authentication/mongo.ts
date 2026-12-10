@@ -6,6 +6,6 @@ export async function connectMongo() {
         return;
 
     await mongoose.connect(process.env.MONGO_URI!);
-    console.log("Mongo Db connected")
+    console.log("Mongo Db connected");
 
 }

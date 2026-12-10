@@ -78,7 +78,21 @@ export function MainApp() {
     }
   }, [history]);
 
+  const handleSignOut = () => {
+    localStorage.removeItem('auth-token');
+    localStorage.removeItem('user-role');
+    navigate('/login');
+  };
+
   const handleConvert = async (query: string, provider: 'local' | 'online', database: string) => {
+    // Get the JWT token that was saved to localStorage at login
+    const token = localStorage.getItem('auth-token');
+    if (!token) {
+      toast.error('Please sign in to run queries.');
+      handleSignOut();
+      return;
+    }
+
     setIsLoading(true);
     setCurrentQuery(query);
 
@@ -91,9 +105,6 @@ export function MainApp() {
         controller.abort(new Error('offline'));
       }
     }, 5000);
-
-    // Get the JWT token that was saved to localStorage at login
-    const token = localStorage.getItem('auth-token');
 
     try {
       const response = await fetch('http://localhost:3000/api/query', {
@@ -112,9 +123,14 @@ export function MainApp() {
       
       clearTimeout(timeoutId);
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        toast.error(data.error || 'Session expired. Please sign in again.');
+        handleSignOut();
+        return;
+      }
       if (!response.ok) {
-        throw new Error(data.detail || 'API request failed');
+        throw new Error(data.detail || data.error || 'API request failed');
       }
 
       setQueryUsedForOutput(query);
@@ -246,7 +262,7 @@ export function MainApp() {
             </Button>
             <Button
               variant="ghost" 
-              onClick={() => navigate('/login')}
+              onClick={handleSignOut}
               className="text-slate-500 dark:text-zinc-400"
             >
               <LogOut className="w-4 h-4 mr-2" />

@@ -1,4 +1,4 @@
-import { createBrowserRouter, Outlet } from "react-router";
+import { createBrowserRouter, Navigate, Outlet } from "react-router";
 import { MainApp } from "./components/MainApp";
 import { Login } from "./components/Login";
 import { Signup } from "./components/Signup";
@@ -13,12 +13,20 @@ function Root() {
   );
 }
 
+function ProtectedRoute() {
+  const token = localStorage.getItem("auth-token");
+  if (!token) {
+    return <Navigate to="/login" replace />;
+  }
+  return <MainApp />;
+}
+
 export const router = createBrowserRouter([
   {
     path: "/",
     Component: Root,
     children: [
-      { index: true, Component: MainApp },
+      { index: true, Component: ProtectedRoute },
       { path: "login", Component: Login },
       { path: "signup", Component: Signup },
     ],

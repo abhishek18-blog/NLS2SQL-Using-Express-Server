@@ -50,58 +50,63 @@ export function generateToken(payload: TokenPayLoad): string {
 // ==========================================
 // Handles incoming HTTP POST login requests, checks passwords, and sends back tokens.
 export async function LoginHandler(req: Request, res: Response) {
-    // Extract the submitted email and password from the incoming request body
-    const { email, password } = req.body;
+    try {
+        // Extract the submitted email and password from the incoming request body
+        const { email, password } = req.body ?? {};
 
-    // Sub-Step 1: Guard clause. Check if the user forgot to type either field.
-    // '!email' checks if it's empty, '||' means OR.
-    if (!email || !password) {
-        res.status(400).json({
-            error: "email and password required"
+        // Sub-Step 1: Guard clause. Check if the user forgot to type either field.
+        // '!email' checks if it's empty, '||' means OR.
+        if (!email || !password) {
+            res.status(400).json({
+                error: "email and password required"
+            });
+            return; // 'return' stops the function immediately so code below doesn't run
+        }
+
+        // Sub-Step 2: Connect to our MongoDB database instance
+        await connectMongo();
+
+        // Sub-Step 3: Ask the database if a user with this exact email exists
+        const user = await User.findOne({ email });
+        if (!user) {
+            // Security best practice: If user doesn't exist, don't reveal too much.
+            // We return 401 Unauthorized.
+            res.status(401).json({
+                error: "user not found"
+            });
+            return;
+        }
+
+        // Sub-Step 4: Securely compare the typed password with the database's hashed version.
+        // We use bcrypt because the password in the DB is scrambled (hashed) and cannot be read directly.
+        const isMatch = await bcrypt.compare(
+            password,          // Plain-text password from the login form
+            user.passwordHash  // Scrambled password stored safely in MongoDB
+        );
+
+        // If the math doesn't match, the password was wrong. Stop right here.
+        if (!isMatch) {
+            res.status(401).json({
+                error: "invalid credentials"
+            });
+            return;
+        }
+
+        // Sub-Step 5: Everything checked out! Generate the digital ID card (JWT token).
+        const token = generateToken({
+            email: user.email,
+            role: user.role
         });
-        return; // 'return' stops the function immediately so code below doesn't run
-    }
 
-    // Sub-Step 2: Connect to our MongoDB database instance
-    await connectMongo();
-
-    // Sub-Step 3: Ask the database if a user with this exact email exists
-    const user = await User.findOne({ email });
-    if (!user) {
-        // Security best practice: If user doesn't exist, don't reveal too much.
-        // We return 401 Unauthorized.
-        res.status(401).json({
-            error: "user not found"
+        // Send the finished token and the user's role back to the user's browser/app
+        res.json({
+            token,
+            role: user.role
         });
-        return;
+    } catch (err) {
+        console.error("Login error:", err);
+        res.status(500).json({ error: "Internal server error during login" });
     }
-
-    // Sub-Step 4: Securely compare the typed password with the database's hashed version.
-    // We use bcrypt because the password in the DB is scrambled (hashed) and cannot be read directly.
-    const isMatch = await bcrypt.compare(
-        password,          // Plain-text password from the login form
-        user.passwordHash  // Scrambled password stored safely in MongoDB
-    );
-
-    // If the math doesn't match, the password was wrong. Stop right here.
-    if (!isMatch) {
-        res.status(401).json({
-            error: "invalid credentials"
-        });
-        return;
-    }
-
-    // Sub-Step 5: Everything checked out! Generate the digital ID card (JWT token).
-    const token = generateToken({
-        email: user.email,
-        role: user.role
-    });
-
-    // Send the finished token and the user's role back to the user's browser/app
-    res.json({
-        token,
-        role: user.role
-    });
 }
 
 // ==========================================
@@ -151,40 +156,45 @@ export function authMiddleware(req: AuthRequest, res: Response, next: NextFuncti
 // ==========================================
 // Handles incoming HTTP POST signup requests to register a new user.
 export async function SignupHandler(req: Request, res: Response) {
-    const { email, password } = req.body;
+    try {
+        const { email, password } = req.body ?? {};
 
-    if (!email || !password) {
-        res.status(400).json({ error: "email and password required" });
-        return;
+        if (!email || !password) {
+            res.status(400).json({ error: "email and password required" });
+            return;
+        }
+
+        await connectMongo();
+
+        // Check if user already exists
+        const existingUser = await User.findOne({ email });
+        if (existingUser) {
+            res.status(409).json({ error: "user already exists" });
+            return;
+        }
+
+        // Hash the new password
+        const passwordHash = await bcrypt.hash(password, 10);
+
+        // Create the new user in the database (default role is 'user')
+        const newUser = await User.create({
+            email,
+            passwordHash,
+            role: "user"
+        });
+
+        // Generate token for the new user so they are instantly logged in
+        const token = generateToken({
+            email: newUser.email,
+            role: newUser.role
+        });
+
+        res.status(201).json({
+            token,
+            role: newUser.role
+        });
+    } catch (err) {
+        console.error("Signup error:", err);
+        res.status(500).json({ error: "Internal server error during signup" });
     }
-
-    await connectMongo();
-
-    // Check if user already exists
-    const existingUser = await User.findOne({ email });
-    if (existingUser) {
-        res.status(409).json({ error: "user already exists" });
-        return;
-    }
-
-    // Hash the new password
-    const passwordHash = await bcrypt.hash(password, 10);
-
-    // Create the new user in the database (default role is 'user')
-    const newUser = await User.create({
-        email,
-        passwordHash,
-        role: "user"
-    });
-
-    // Generate token for the new user so they are instantly logged in
-    const token = generateToken({
-        email: newUser.email,
-        role: newUser.role
-    });
-
-    res.status(201).json({
-        token,
-        role: newUser.role
-    });
 }
